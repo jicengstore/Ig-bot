@@ -447,6 +447,7 @@ async def send_downloaded_items(
                 "Kadang konten privat, butuh login akun, atau formatnya khusus bikin gagal keambil."
             ),
     )
+        
    async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     teks = (
         f"Halo Jae! 👋🔥 Selamat datang di *{BOT_NAME}*!\n"
