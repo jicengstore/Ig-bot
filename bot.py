@@ -260,7 +260,7 @@ def try_download_tiktok_music(url: str, info: dict | None, out_dir: str) -> list
             pass
 
     return music_items
-  def run_smart_download(url: str, out_dir: str, platform: str, mode: str = "auto") -> list[dict]:
+def run_smart_download(url: str, out_dir: str, platform: str, mode: str = "auto") -> list[dict]:
     os.makedirs(out_dir, exist_ok=True)
     outtmpl = os.path.join(out_dir, "%(autonumber)03d_%(title).40s.%(ext)s")
 
@@ -360,10 +360,7 @@ def try_download_tiktok_music(url: str, info: dict | None, out_dir: str) -> list
                 if m["path"] not in seen_paths:
                     seen_paths.add(m["path"])
                     items.append(m)
-
     return items
-
-
 async def send_downloaded_items(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
