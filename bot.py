@@ -223,7 +223,13 @@ def try_download_tiktok_music(url: str, info: dict | None, out_dir: str) -> list
                 vcodec = fmt.get("vcodec")
                 acodec = fmt.get("acodec")
                 furl = fmt.get("url")
-                if (not vcodec or vcodec == "none") and acodec and acodec != "none" and isinstance(furl, str) and furl.startswith("http"):
+                if (
+                    (not vcodec or vcodec == "none")
+                    and acodec
+                    and acodec != "none"
+                    and isinstance(furl, str)
+                    and furl.startswith("http")
+                ):
                     audio_url = furl
                     break
 
@@ -254,9 +260,7 @@ def try_download_tiktok_music(url: str, info: dict | None, out_dir: str) -> list
             pass
 
     return music_items
-
-
-def run_smart_download(url: str, out_dir: str, platform: str, mode: str = "auto") -> list[dict]:
+    def run_smart_download(url: str, out_dir: str, platform: str, mode: str = "auto") -> list[dict]:
     os.makedirs(out_dir, exist_ok=True)
     outtmpl = os.path.join(out_dir, "%(autonumber)03d_%(title).40s.%(ext)s")
 
@@ -303,7 +307,6 @@ def run_smart_download(url: str, out_dir: str, platform: str, mode: str = "auto"
             "format": "best[height<=1080][ext=mp4]/bestvideo[height<=1080]+bestaudio/best[height<=1080]/best",
         }
     else:
-        # Tidak memaksa 'bestvideo' saja supaya foto/carousel/slide tidak langsung gagal
         opts = {
             **base_opts,
             "format": "best[ext=mp4]/bestvideo+bestaudio/best",
@@ -446,10 +449,8 @@ async def send_downloaded_items(
                 "Maaf banget ya Jae, media ini belum berhasil kekirim nih 🙏😅\n"
                 "Kadang konten privat, butuh login akun, atau formatnya khusus bikin gagal keambil."
             ),
-        )
-
-
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+)
+    async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     teks = (
         f"Halo Jae! 👋🔥 Selamat datang di *{BOT_NAME}*!\n"
         "Santai aja, kirim link-nya ke sini, nanti aku bantu tarikin satu per satu buat kamu 😎🚀\n\n"
@@ -553,4 +554,86 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await send_downloaded_items(update, context, items, platform, mode)
 
     except Exception as e:
-      
+        if platform in ["capcut", "snackvideo", "terabox"]:
+            await update.message.reply_text(
+                f"Maaf ya Jae, link *{platform.capitalize()}* ini belum bisa kebuka/kedownload nih 🙏😅\n"
+                "Kalau ada link IG / TikTok / YouTube / FB / Twitter / Pinterest, kirim aja ke sini Jae! 🔥",
+                parse_mode="Markdown",
+            )
+        else:
+            await update.message.reply_text(
+                f"Aduh Jae, gagal download nih 😅\n"
+                f"Coba cek lagi link-nya publik atau nggak ya Jae.\nDetail: `{e}`",
+                parse_mode="Markdown",
+            )
+    finally:
+        cleanup_folder(work_dir)
+
+
+async def handle_yt_choice(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+
+    data = query.data or ""
+    if not data.startswith("yt_"):
+        return
+
+    mode = data.replace("yt_", "", 1)
+    user_id = update.effective_user.id
+    url = PENDING_YT.get(user_id)
+
+    if not url:
+        await query.edit_message_text(
+            "Yah Jae, link YouTube-nya udah kedaluwarsa nih 😅\n"
+            "Coba kirim ulang link YouTube-nya ya Jae! ▶️✨"
+        )
+        return
+
+    label = "MP3 (Audio Aja)" if mode == "mp3" else mode
+    await query.edit_message_text(
+        f"Sip Jae! Lagi proses YouTube (*{label}*) nih, tunggu bentar ya ⏳🔥",
+        parse_mode="Markdown",
+    )
+
+    work_dir = f"dl_yt_{user_id}_{query.message.message_id}"
+    try:
+        items = await asyncio.to_thread(run_smart_download, url, work_dir, "youtube", mode)
+        await send_downloaded_items(update, context, items, "youtube", mode)
+    except Exception as e:
+        await context.bot.send_message(
+            chat_id=update.effective_chat.id,
+            text=(
+                f"Waduh Jae, gagal proses YouTube (*{label}*) nih 😅\n"
+                f"Pastikan `ffmpeg` udah ke-install kalau pilih MP3 ya Jae.\nError: `{e}`"
+            ),
+            parse_mode="Markdown",
+        )
+    finally:
+        cleanup_folder(work_dir)
+
+
+def main():
+    if not TOKEN or TOKEN == "ISI_TOKEN_DISINI":
+        raise RuntimeError(
+            "TOKEN belum diisi! Set Environment Variable BOT_TOKEN di hosting atau isi fallback TOKEN."
+        )
+
+    app = (
+        Application.builder()
+        .token(TOKEN)
+        .connect_timeout(60)
+        .read_timeout(120)
+        .write_timeout(120)
+        .build()
+    )
+
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CallbackQueryHandler(handle_yt_choice, pattern="^yt_"))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
+
+    print("Bot Downloader Jae sedang berjalan...")
+    app.run_polling(timeout=30)
+
+
+main()
+    
